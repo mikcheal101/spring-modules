@@ -28,18 +28,28 @@ public class JwtUtil {
         this.refreshExpirationMs = refreshExpirationMs;
     }
 
-    public String generateToken(String subject) {
-        return generateToken(subject, expirationMs, "access", Map.of());
+    // --- generation (subject/username-based) ---
+
+    public String generateToken(String username) {
+        return generateToken(username, expirationMs, "access", Map.of());
     }
 
-    public String generateToken(String subject, String tokenType) {
-        return generateToken(subject, tokenType.equals("refresh") ? refreshExpirationMs : expirationMs, tokenType, Map.of());
+    public String generateToken(String username, Map<String, Object> extraClaims) {
+        return generateToken(username, expirationMs, "access", extraClaims);
     }
 
-    public String generateToken(String subject, long ttlMs, String tokenType, Map<String, Object> extraClaims) {
+    public String generateToken(String username, String tokenType) {
+        return generateToken(username, tokenType.equals("refresh") ? refreshExpirationMs : expirationMs, tokenType, Map.of());
+    }
+
+    public String generateToken(String username, long ttlMs, String tokenType) {
+        return generateToken(username, ttlMs, tokenType, Map.of());
+    }
+
+    public String generateToken(String username, long ttlMs, String tokenType, Map<String, Object> extraClaims) {
         var builder = Jwts.builder()
                 .id(UUID.randomUUID().toString())
-                .subject(subject)
+                .subject(username)
                 .claim("type", tokenType)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + ttlMs))
@@ -48,9 +58,16 @@ public class JwtUtil {
         return builder.compact();
     }
 
+    // --- validation ---
+
     public boolean validate(String token) {
+        return validateJwt(token);
+    }
+
+    public boolean validateJwt(String jwt) {
+        if (jwt == null) return false;
         try {
-            Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token);
+            Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(jwt);
             return true;
         } catch (SecurityException e) {
             log.error("Invalid JWT signature: {}", e.getMessage());
@@ -66,6 +83,8 @@ public class JwtUtil {
         return false;
     }
 
+    // --- claim extraction ---
+
     public Claims getClaims(String token) {
         return Jwts.parser()
                 .verifyWith(secretKey)
@@ -75,10 +94,18 @@ public class JwtUtil {
     }
 
     public String getSubject(String token) {
+        return getUsernameFromToken(token);
+    }
+
+    public String getUsernameFromToken(String token) {
         return getClaims(token).getSubject();
     }
 
     public String getTokenId(String token) {
+        return getTokenIdFromToken(token);
+    }
+
+    public String getTokenIdFromToken(String token) {
         return getClaims(token).getId();
     }
 
@@ -87,6 +114,10 @@ public class JwtUtil {
     }
 
     public long getExpirationMs(String token) {
+        return getExpirationFromToken(token);
+    }
+
+    public long getExpirationFromToken(String token) {
         return getClaims(token).getExpiration().getTime() - System.currentTimeMillis();
     }
 

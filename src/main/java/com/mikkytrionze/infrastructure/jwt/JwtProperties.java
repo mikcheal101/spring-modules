@@ -1,10 +1,14 @@
 package com.mikkytrionze.infrastructure.jwt;
 
+import jakarta.validation.constraints.NotEmpty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+@Validated
 @ConfigurationProperties(prefix = "jwt")
 public class JwtProperties {
 
+    @NotEmpty
     private String secret;
     private long expiration = 3600000;
     private long refreshExpiration = 86400000;
